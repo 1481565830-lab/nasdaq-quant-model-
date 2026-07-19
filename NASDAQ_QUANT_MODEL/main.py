@@ -1,4 +1,6 @@
 from pathlib import Path
+from datetime import datetime
+import json
 
 from NASDAQ_QUANT_MODEL.backtest.engine import run_position_backtest
 from NASDAQ_QUANT_MODEL.backtest.metrics import summarize_performance
@@ -19,6 +21,14 @@ from NASDAQ_QUANT_MODEL.visualization.charts import plot_equity_curves, plot_sco
 from NASDAQ_QUANT_MODEL.visualization.report import render_markdown_report
 
 
+def create_run_output_dir() -> Path:
+    run_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+    run_output_dir = OUTPUT_DIR / "runs" / run_id
+    run_output_dir.mkdir(parents=True, exist_ok=False)
+    (OUTPUT_DIR / "latest_run.txt").write_text(str(run_output_dir), encoding="utf-8")
+    return run_output_dir
+
+
 def build_indicator_frame(prices):
     frame = add_trend_indicators(prices)
     frame = add_momentum_indicators(frame)
@@ -34,6 +44,7 @@ def build_indicator_frame(prices):
 def main() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    run_output_dir = create_run_output_dir()
 
     daily = download_daily_prices(DEFAULT_TICKER, DEFAULT_START_DATE)
     weekly = resample_ohlcv(daily, "W-FRI")
@@ -62,19 +73,31 @@ def main() -> None:
         for name, (start, end) in STRESS_PERIODS.items()
     }
 
-    plot_score(model_frame, OUTPUT_DIR / "market_score.png")
+    plot_score(model_frame, run_output_dir / "market_score.png")
     plot_equity_curves(
         {
             "buy_and_hold": buy_hold["equity"],
             "fixed_70_30": fixed_70["equity"],
             "dynamic_score": dynamic["equity"],
         },
-        OUTPUT_DIR / "equity_curves.png",
+        run_output_dir / "equity_curves.png",
     )
 
     report = render_markdown_report(strategy_metrics, stress_summaries)
-    Path(OUTPUT_DIR / "backtest_report.md").write_text(report, encoding="utf-8")
-    print(f"Report written to {OUTPUT_DIR / 'backtest_report.md'}")
+    Path(run_output_dir / "backtest_report.md").write_text(report, encoding="utf-8")
+    run_manifest = {
+        "run_id": run_output_dir.name,
+        "ticker": DEFAULT_TICKER,
+        "start_date": DEFAULT_START_DATE,
+        "output_dir": str(run_output_dir),
+        "strategy_metrics": strategy_metrics,
+        "stress_summaries": stress_summaries,
+    }
+    Path(run_output_dir / "run_manifest.json").write_text(
+        json.dumps(run_manifest, indent=2),
+        encoding="utf-8",
+    )
+    print(f"Report written to {run_output_dir / 'backtest_report.md'}")
 
 
 if __name__ == "__main__":
