@@ -1,0 +1,21 @@
+weights:
+  trend: 40
+  momentum: 20
+  risk: 20
+  cycle: 20
+
+position:
+  mode: linear
+  min_position: 0.0
+  max_position: 1.0
+  max_weekly_increase: 0.20
+  confirmation_days: 3
+  defensive_score_threshold: 40
+
+costs:
+  transaction_cost: 0.0003
+  slippage: 0.0002
+
+backtest:
+  initial_capital: 100000
+  rebalance_frequency: W-FRI
